@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Design tokens — "instrument panel, not gallery".
+   The page is a cool spec sheet. The demo is the one dark machine on it.
+   `signal` (ultramarine) is reserved for live/active state and focus. Nothing
+   decorative is ever coloured; neutrals carry the rest.
+   Every pair below is AA or better against its intended ground.
+--------------------------------------------------------------------------- */
+@theme {
+  /* light ground */
+  --color-paper: #edeff1;
+  --color-surface: #f7f8f9;
+  --color-ink: #14171a; /* 15.7:1 on paper */
+  --color-ink-2: #3d464c; /*  8.4:1 on paper */
+  --color-ink-3: #616a70; /*  4.8:1 on paper */
+  --color-rule: #d7dbde;
+  --color-rule-strong: #c2c8cd;
+
+  /* dark ground — demo panel only */
+  --color-panel: #0f1417;
+  --color-panel-2: #161c20;
+  --color-panel-3: #1d252a;
+  --color-panel-rule: #29343a;
+  --color-panel-ink: #e6eaed; /* 15.4:1 on panel */
+  --color-panel-ink-2: #93a0a8; /*  6.9:1 on panel */
+
+  /* signal — live / active / focus, nothing else */
+  --color-signal: #2340f0; /*  5.9:1 on paper */
+  --color-signal-bright: #7c93ff; /*  6.6:1 on panel */
+  --color-signal-soft: #e2e7fd;
+
+  /* error — the failure path is real information, so it gets a real colour */
+  --color-error: #b3261e; /*  6.4:1 on paper */
+  --color-error-bright: #ff8a80; /*  8.1:1 on panel */
+
+  --font-display: var(--font-face-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-face-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-face-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-display: clamp(2.25rem, 7.2vw, 4.5rem);
+  --text-section: clamp(1.5rem, 3.4vw, 2.125rem);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: auto;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv05" 1;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Fixed header is the exit hatch; anchored sections must clear it. */
+  [id] {
+    scroll-margin-top: 5.5rem;
+  }
+
+  ::selection {
+    background-color: var(--color-signal);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+    border-radius: 1px;
+  }
+
+  /* Focus has to stay visible on the dark panel too. */
+  .on-panel :focus-visible {
+    outline-color: var(--color-signal-bright);
+  }
+
+  hr {
+    border-color: var(--color-rule);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Animation gating.
+   `.js` is set by a tiny inline script in <head>. Without JS the class never
+   lands, so pre-animation states never apply and the page renders complete.
+   Under reduced motion we also refuse to hide anything, so a reduced-motion
+   visitor never depends on a timeline running to see content.
+--------------------------------------------------------------------------- */
+.js [data-animate] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-animate] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* Lenis — required host styles, hand-written to avoid a CSS import. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Streaming caret. Opacity only, and it stops under reduced motion. */
+@keyframes caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+.caret {
+  animation: caret-blink 1.05s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Active-step pulse. Transform + opacity only. */
+@keyframes signal-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.signal-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: var(--color-signal-bright);
+  animation: signal-pulse 1.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-pulse::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* Tool-call row expansion. Transform + opacity only — the row's height changes
+   instantly, so nothing layout-animates. */
+@keyframes row-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.row-open {
+  animation: row-open 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-open {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Hero reveal — CSS only, deliberately.
+
+   The H1 is the LCP element. Gating it behind hydration cost 2.6s of render
+   delay in Lighthouse, so it now animates with transform alone and never drops
+   below opacity 1: the browser paints the headline the moment it has the text,
+   and the motion is pure decoration on top. The lines below it fade in on a
+   short stagger. No JavaScript is involved, so this also survives a failed
+   bundle, and reduced motion simply skips the whole thing.
+--------------------------------------------------------------------------- */
+@keyframes hero-rise {
+  from {
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-rise {
+    animation: hero-rise 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .hero-in {
+    animation: hero-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--hero-step, 0) * 90ms + 160ms);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Hero backdrop — the "measure field".
+
+   Instrument-panel language: a survey grid, a few hairlines and a slow sweep.
+   The grid itself is CSS (no paint cost per frame); GSAP moves the plate, the
+   hairlines and the sweep, all with transforms only. Contrast is deliberately
+   near-nothing — around 5% ink — so it never competes with the headline sitting
+   on top of it, and the section keeps its own opaque background so text
+   contrast is measured against paper, not against a gradient.
+--------------------------------------------------------------------------- */
+.backdrop-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-ink) 6%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-ink) 6%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 26px 26px;
+  /* Dissolve toward the bottom so the grid never fights the buttons or the
+     section rule beneath the hero. */
+  mask-image: linear-gradient(to bottom, #000 0%, #000 46%, transparent 92%);
+}
+
+.backdrop-line {
+  background-color: color-mix(in oklab, var(--color-ink) 7%, transparent);
+}
+
+/* A band with a bright leading edge and a trail reads as a scan pass; a bare
+   1px line just reads as a stray rule. */
+.backdrop-sweep {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--color-ink) 5%, transparent) 62%,
+    color-mix(in oklab, var(--color-ink) 16%, transparent) 100%
+  );
+}

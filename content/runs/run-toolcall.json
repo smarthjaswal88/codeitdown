@@ -1,0 +1,156 @@
+{
+  "id": "toolcall",
+  "title": "Q4 listing titles",
+  "agent": "Creative Studio",
+  "prompt": "Rewrite the top 3 listing titles for the Q4 campaign and check them against policy.",
+  "steps": [
+    { "id": "queued", "label": "Queued" },
+    { "id": "planning", "label": "Planning" },
+    { "id": "tools", "label": "Tool calls" },
+    { "id": "drafting", "label": "Drafting" },
+    { "id": "done", "label": "Done" }
+  ],
+  "events": [
+    { "type": "step", "delay": 120, "step": "queued", "status": "active" },
+    { "type": "step", "delay": 380, "step": "queued", "status": "done", "note": "worker 1 · Outdoors account" },
+    { "type": "step", "delay": 60, "step": "planning", "status": "active" },
+    { "type": "step", "delay": 820, "step": "planning", "status": "done", "note": "5 tool calls planned" },
+    { "type": "step", "delay": 60, "step": "tools", "status": "active" },
+    {
+      "type": "tool",
+      "delay": 160,
+      "tool": {
+        "id": "t1",
+        "name": "catalog.getListings",
+        "status": "running",
+        "args": { "account": "Outdoors", "sort": "revenue_desc", "limit": 3 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 700,
+      "tool": {
+        "id": "t1",
+        "status": "ok",
+        "durationMs": 694,
+        "result": {
+          "listings": [
+            { "asin": "SP-OUT-0412", "title": "Camping Lantern LED Rechargeable Waterproof Outdoor Light 2 Pack", "revenue30d": 41220 },
+            { "asin": "SP-OUT-0455", "title": "Insulated Water Bottle 32oz Stainless Steel Wide Mouth", "revenue30d": 33870 },
+            { "asin": "SP-OUT-0198", "title": "Trekking Poles Aluminum Collapsible Adjustable Hiking Sticks", "revenue30d": 28110 }
+          ]
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 130,
+      "tool": {
+        "id": "t2",
+        "name": "keywords.getRanked",
+        "status": "running",
+        "args": { "asins": ["SP-OUT-0412", "SP-OUT-0455", "SP-OUT-0198"], "window": "90d", "minVolume": 1200 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 880,
+      "tool": {
+        "id": "t2",
+        "status": "ok",
+        "durationMs": 871,
+        "result": {
+          "SP-OUT-0412": ["rechargeable camping lantern", "power outage light", "dimmable led lantern"],
+          "SP-OUT-0455": ["insulated water bottle 32 oz", "leak proof tumbler", "wide mouth bottle"],
+          "SP-OUT-0198": ["collapsible trekking poles", "cork grip hiking poles", "quick lock poles"]
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 140,
+      "tool": {
+        "id": "t3",
+        "name": "compliance.checkTitle",
+        "status": "running",
+        "args": { "asin": "SP-OUT-0412", "draft": "Rechargeable LED Camping Lantern — Best Emergency Light for Power Outages, 2 Pack" }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 640,
+      "tool": {
+        "id": "t3",
+        "status": "warn",
+        "durationMs": 636,
+        "result": {
+          "pass": false,
+          "violations": [
+            { "rule": "no_superlatives", "term": "Best", "action": "must be removed before publish" }
+          ],
+          "titleLength": 82,
+          "maxLength": 200
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 160,
+      "tool": {
+        "id": "t4",
+        "name": "compliance.checkTitle",
+        "status": "running",
+        "args": { "asin": "SP-OUT-0412", "draft": "Rechargeable LED Camping Lantern, Dimmable Power-Outage Light — 2 Pack" }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 520,
+      "tool": {
+        "id": "t4",
+        "status": "ok",
+        "durationMs": 516,
+        "result": { "pass": true, "violations": [], "titleLength": 69 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 130,
+      "tool": {
+        "id": "t5",
+        "name": "compliance.checkTitleBatch",
+        "status": "running",
+        "args": { "asins": ["SP-OUT-0455", "SP-OUT-0198"] }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 600,
+      "tool": {
+        "id": "t5",
+        "status": "ok",
+        "durationMs": 594,
+        "result": { "pass": true, "checked": 2, "violations": [] }
+      }
+    },
+    { "type": "step", "delay": 120, "step": "tools", "status": "done", "note": "4 ok · 1 rewritten after policy warning" },
+    { "type": "step", "delay": 60, "step": "drafting", "status": "active" },
+    {
+      "type": "text",
+      "delay": 240,
+      "chunkMs": 24,
+      "text": "Three titles rewritten, keyword-led, all inside the 200-character limit and clear of policy.\n\nSP-OUT-0412\nRechargeable LED Camping Lantern, Dimmable Power-Outage Light — 2 Pack\nLeads with the ranked term and keeps \"power outage\" for off-season demand. First draft used \"Best\" and failed the superlative rule; regenerated and re-checked.\n\nSP-OUT-0455\nInsulated 32oz Water Bottle, Leak-Proof Wide-Mouth Stainless Steel\nMoves the size next to the head noun where shoppers scan first.\n\nSP-OUT-0198\nCollapsible Trekking Poles, Cork Grip with Quick-Lock Adjustment\nDrops \"Aluminum\" — it ranked below the volume floor and cost characters.\n\nNothing here publishes on its own. Copy for revenue-bearing listings routes to Level 3."
+    },
+    { "type": "step", "delay": 200, "step": "drafting", "status": "done" },
+    {
+      "type": "done",
+      "delay": 160,
+      "step": "done",
+      "artifact": {
+        "title": "3 listing titles — Q4 campaign, Outdoors",
+        "kind": "Creative Studio copy",
+        "routesTo": "Level 3 · Brand owner"
+      }
+    }
+  ]
+}

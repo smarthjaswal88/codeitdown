@@ -1,0 +1,141 @@
+{
+  "id": "failure",
+  "title": "Reprice slow movers",
+  "agent": "Risk Manager",
+  "prompt": "Reprice the slow-moving SKUs in the Outdoors account within the floor margin.",
+  "steps": [
+    { "id": "queued", "label": "Queued" },
+    { "id": "planning", "label": "Planning" },
+    { "id": "tools", "label": "Tool calls" },
+    { "id": "drafting", "label": "Drafting" },
+    { "id": "done", "label": "Done" }
+  ],
+  "events": [
+    { "type": "step", "delay": 120, "step": "queued", "status": "active" },
+    { "type": "step", "delay": 360, "step": "queued", "status": "done", "note": "worker 2 · 47 SKUs in scope" },
+    { "type": "step", "delay": 60, "step": "planning", "status": "active" },
+    { "type": "step", "delay": 760, "step": "planning", "status": "done", "note": "2 tool calls planned" },
+    { "type": "step", "delay": 60, "step": "tools", "status": "active" },
+    {
+      "type": "tool",
+      "delay": 160,
+      "tool": {
+        "id": "t1",
+        "name": "catalog.getSlowMovers",
+        "status": "running",
+        "args": { "account": "Outdoors", "daysOfCover": 90, "minUnits": 5 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 780,
+      "tool": {
+        "id": "t1",
+        "status": "ok",
+        "durationMs": 771,
+        "result": { "skus": 47, "unitsOnHand": 3612, "medianDaysOfCover": 141 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 150,
+      "tool": {
+        "id": "t2",
+        "name": "pricing.patchListingsItem",
+        "status": "running",
+        "args": { "account": "Outdoors", "batch": 47, "floorMarginPct": 18, "dryRun": false }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 1180,
+      "tool": {
+        "id": "t2",
+        "status": "error",
+        "durationMs": 1174,
+        "result": {
+          "httpStatus": 429,
+          "code": "QuotaExceeded",
+          "message": "Request quota exceeded for pricing.patchListingsItem",
+          "retryAfterMs": 2400,
+          "applied": 0,
+          "of": 47
+        }
+      }
+    },
+    { "type": "step", "delay": 80, "step": "tools", "status": "error" },
+    {
+      "type": "error",
+      "delay": 220,
+      "error": {
+        "code": "SP_API_QUOTA_EXCEEDED",
+        "message": "Amazon SP-API rejected the pricing batch: request quota exceeded. No prices were changed — the run stopped before the first write landed.",
+        "retryable": true,
+        "retryAfterMs": 2400,
+        "step": "tools"
+      }
+    }
+  ],
+  "retry": [
+    { "type": "step", "delay": 120, "step": "tools", "status": "active", "note": "backing off 2.4s, then retrying with batch size 12" },
+    {
+      "type": "tool",
+      "delay": 900,
+      "tool": {
+        "id": "t3",
+        "name": "pricing.patchListingsItem",
+        "status": "running",
+        "args": { "account": "Outdoors", "batch": 12, "floorMarginPct": 18, "dryRun": false, "attempt": 2 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 980,
+      "tool": {
+        "id": "t3",
+        "status": "ok",
+        "durationMs": 972,
+        "result": { "applied": 12, "of": 12, "remaining": 35, "throttled": false }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 140,
+      "tool": {
+        "id": "t4",
+        "name": "pricing.patchListingsItem",
+        "status": "running",
+        "args": { "account": "Outdoors", "batch": 35, "floorMarginPct": 18, "dryRun": false, "attempt": 2 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 1120,
+      "tool": {
+        "id": "t4",
+        "status": "ok",
+        "durationMs": 1113,
+        "result": { "applied": 33, "of": 35, "skipped": 2, "skipReason": "below floor margin" }
+      }
+    },
+    { "type": "step", "delay": 120, "step": "tools", "status": "done", "note": "recovered · 2 attempts · batch size reduced" },
+    { "type": "step", "delay": 60, "step": "drafting", "status": "active" },
+    {
+      "type": "text",
+      "delay": 240,
+      "chunkMs": 25,
+      "text": "Repriced 45 of 47 slow-moving SKUs after the first batch hit an SP-API quota wall.\n\nWhat happened: the initial call tried all 47 writes at once and was rejected with a 429 before anything landed, so there was no partial state to unwind. The retry backed off 2.4s and split the work into batches of 12.\n\nTwo SKUs were skipped rather than repriced — SP-OUT-0331 and SP-OUT-0367 would both have crossed the 18% floor margin. They need a cost review, not a price cut.\n\nAverage reduction across the 45: 7.4%. Nothing here is live until it clears sign-off."
+    },
+    { "type": "step", "delay": 200, "step": "drafting", "status": "done" },
+    {
+      "type": "done",
+      "delay": 160,
+      "step": "done",
+      "artifact": {
+        "title": "Reprice batch — Outdoors, 45 of 47 SKUs",
+        "kind": "Risk Manager action set",
+        "routesTo": "Level 4 · Account owner"
+      }
+    }
+  ]
+}

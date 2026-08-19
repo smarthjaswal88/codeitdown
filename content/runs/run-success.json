@@ -1,0 +1,124 @@
+{
+  "id": "success",
+  "title": "Weekly ad-spend review",
+  "agent": "Analyst",
+  "prompt": "Summarise last week's ad spend across the connected seller accounts and flag anomalies.",
+  "steps": [
+    { "id": "queued", "label": "Queued" },
+    { "id": "planning", "label": "Planning" },
+    { "id": "tools", "label": "Tool calls" },
+    { "id": "drafting", "label": "Drafting" },
+    { "id": "done", "label": "Done" }
+  ],
+  "events": [
+    { "type": "step", "delay": 120, "step": "queued", "status": "active" },
+    { "type": "step", "delay": 420, "step": "queued", "status": "done", "note": "worker 3 · 4 accounts in scope" },
+    { "type": "step", "delay": 60, "step": "planning", "status": "active" },
+    { "type": "step", "delay": 900, "step": "planning", "status": "done", "note": "3 tool calls planned" },
+    { "type": "step", "delay": 60, "step": "tools", "status": "active" },
+    {
+      "type": "tool",
+      "delay": 180,
+      "tool": {
+        "id": "t1",
+        "name": "amazon.ads.getSpend",
+        "status": "running",
+        "args": { "range": "2025-08-11/2025-08-17", "granularity": "day", "accounts": ["*"] }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 940,
+      "tool": {
+        "id": "t1",
+        "status": "ok",
+        "durationMs": 938,
+        "result": {
+          "spend": 18420.44,
+          "wowChange": 0.061,
+          "attributedSales": 79742.1,
+          "acos": { "current": 0.231, "previous": 0.248 },
+          "accounts": 4
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 140,
+      "tool": {
+        "id": "t2",
+        "name": "amazon.ads.getAnomalies",
+        "status": "running",
+        "args": { "range": "2025-08-11/2025-08-17", "sigma": 2.5, "minSpend": 250 }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 780,
+      "tool": {
+        "id": "t2",
+        "status": "ok",
+        "durationMs": 774,
+        "result": {
+          "found": 2,
+          "items": [
+            {
+              "account": "Kitchen",
+              "asin": "SP-KTC-0091",
+              "signal": "spend_concentration",
+              "share": 0.31,
+              "attributedSales": 0,
+              "cause": "bid rule on broad-match term, no conversion history"
+            },
+            {
+              "account": "Outdoors",
+              "signal": "impression_drop",
+              "delta": -0.42,
+              "spendDelta": 0.01,
+              "cause": "suspected listing-quality suppression"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 120,
+      "tool": {
+        "id": "t3",
+        "name": "catalog.getListingHealth",
+        "status": "running",
+        "args": { "account": "Outdoors", "asins": ["SP-OUT-0412", "SP-OUT-0455"] }
+      }
+    },
+    {
+      "type": "tool",
+      "delay": 620,
+      "tool": {
+        "id": "t3",
+        "status": "ok",
+        "durationMs": 615,
+        "result": { "suppressed": 1, "reason": "missing bullet points", "searchable": false }
+      }
+    },
+    { "type": "step", "delay": 120, "step": "tools", "status": "done", "note": "3 ok · 0 failed" },
+    { "type": "step", "delay": 60, "step": "drafting", "status": "active" },
+    {
+      "type": "text",
+      "delay": 260,
+      "chunkMs": 26,
+      "text": "Across the four connected accounts, spend for 11–17 Aug came to $18,420 — up 6.1% week over week, while attributed sales rose 11.4%. Blended ACOS improved from 24.8% to 23.1%.\n\nTwo anomalies worth a look:\n\n1. Kitchen — SP-KTC-0091 absorbed 31% of the account's spend on Wednesday after a bid rule fired on a broad-match term with no conversion history. Nothing attributed. Recommend pausing the term and capping that rule at 12% of daily budget.\n\n2. Outdoors — impressions fell 42% from Friday with spend flat. Listing health confirms one suppressed ASIN (missing bullet points), so this is a catalogue problem, not a bidding one. No bid changes until it clears.\n\nEverything else tracked inside normal variance."
+    },
+    { "type": "step", "delay": 220, "step": "drafting", "status": "done" },
+    {
+      "type": "done",
+      "delay": 160,
+      "step": "done",
+      "artifact": {
+        "title": "Weekly ad-spend review — 11–17 Aug",
+        "kind": "Analyst summary",
+        "routesTo": "Level 2 · Risk Manager"
+      }
+    }
+  ]
+}
