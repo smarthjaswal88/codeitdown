@@ -15,6 +15,13 @@ import type { RunPhase, StepDef, StreamEvent } from "@/components/demo/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/**
+ * The longest recorded run streams for roughly 7.3s, and Vercel's Hobby
+ * functions default to a 10s ceiling — too little margin for a demo that a
+ * hiring manager watches once. 30s is comfortably inside the 60s plan limit and
+ * still well under MAX_RUN_MS below, which is the real guard.
+ */
+export const maxDuration = 30;
 
 type ScriptEvent =
   | { type: "step"; delay: number; step: string; status: string; note?: string }
