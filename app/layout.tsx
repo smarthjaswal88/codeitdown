@@ -25,7 +25,17 @@ const mono = JetBrains_Mono({
   weight: ["400", "500"],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://smarth-portfolio.vercel.app";
+/**
+ * Canonical origin for metadata and Open Graph URLs.
+ * Set NEXT_PUBLIC_SITE_URL only for a custom domain — on Vercel the production
+ * URL is derived automatically, so this stays correct whatever the project is
+ * named, and a stale hardcoded domain can't leak into OG tags.
+ */
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
 const description =
   "Software engineer building the interfaces AI products need: screens to launch an agent run, watch it stream, and review what it produced before it ships.";
 

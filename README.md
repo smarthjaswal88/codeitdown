@@ -142,8 +142,11 @@ Rules: `useGSAP()` with `{ scope: containerRef }`, never a raw `useEffect`.
 `transform` and `opacity` only. Every non-essential animation sits inside
 `gsap.matchMedia()` with a `(prefers-reduced-motion: reduce)` branch that sets
 end states instantly. `lib/gsap.ts` registers ScrollTrigger and SplitText once;
-ScrambleTextPlugin is imported on demand in `lib/scramble.ts` so it stays out of
-the initial bundle.
+ScrambleTextPlugin is imported on demand in `lib/scramble.ts`. Note that this
+does *not* currently keep it out of the initial bundle — Turbopack merges it into
+the shared GSAP chunk, since it resolves from the same package. The dynamic
+import still means it is registered only when a container needs it, but do not
+count the bytes as deferred: measured, it is in the first load.
 
 Anything tagged `data-animate` is pre-hidden by CSS — but only under a `.js`
 class set by a tiny inline script, so with JavaScript off nothing is ever
@@ -157,7 +160,7 @@ Production build, `/`:
 
 | | |
 |---|---|
-| First-load JS | 188.9 KB gzipped (plus a 38.5 KB `nomodule` legacy bundle modern browsers never fetch) |
+| First-load JS | 193.3 KB gzipped on `/`, 140.4 KB on `/agent-demo` (plus a 38.5 KB `nomodule` legacy bundle modern browsers never fetch). Budget is 200 KB — 6.7 KB of headroom left, so weigh any new client dependency. |
 | Lighthouse `/`, simulated throttling | Performance 95 · Accessibility 100 · Best practices 100 · SEO 100 |
 | Lighthouse `/agent-demo` | Performance 97 · Accessibility 100 |
 | Lighthouse, observed (4× CPU, slow 4G) | Performance 100 · **LCP 1.5s** · TBT 30ms · CLS 0.001 |
